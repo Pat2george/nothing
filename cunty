@@ -354,19 +354,19 @@ ${opts.timing?`    $t=Get-Date
 # ==============================================================
 function Get-ChaosInt {
     param([double]$seed,[int]$iterations,[int]$modulo)
-    $x=$seed
+    [double]$x=$seed
     for($i=1;$i -lt $iterations;$i++){
-        $x=[math]::Sin($x*[math]::PI*$i)*[math]::Cos($x/($i*0.3))
-        $x+=[math]::Tan($x*0.001)%1.0
+        $x=[double]([math]::Sin($x*[math]::PI*[double]$i)*[math]::Cos($x/([double]$i*0.3)))
+        $x=[double]($x + ([math]::Tan($x*0.001) - [math]::Floor([math]::Tan($x*0.001))))
     }
-    return [int]([math]::Abs($x*1e6))%$modulo
+    return [int]([math]::Abs($x*1e6)) % $modulo
 }
 
 function Get-LorenzState {
     param([double]$sx,[double]$sy,[double]$sz,[int]$iterations)
-    $x=$sx;$y=$sy;$z=$sz
+    [double]$x=$sx;[double]$y=$sy;[double]$z=$sz
     for($i=0;$i -lt $iterations;$i++){
-        $dx=10.0*($y-$x);$dy=$x*(28.0-$z)-$y;$dz=$x*$y-(8.0/3.0)*$z
+        [double]$dx=10.0*($y-$x);[double]$dy=$x*(28.0-$z)-$y;[double]$dz=$x*$y-(8.0/3.0)*$z
         $x+=$dx*.01;$y+=$dy*.01;$z+=$dz*.01
     }
     return @($x,$y,$z)
@@ -374,14 +374,14 @@ function Get-LorenzState {
 
 function Get-LorenzKey {
     param([long]$seed)
-    $s=Get-LorenzState -sx ([double]$seed) -sy ([double]0xDEAD) -sz ([double]0xC0DE) -iterations 1000
-    $x=$s[0];$y=$s[1];$z=$s[2]
+    $s=Get-LorenzState -sx ([double]$seed) -sy ([double]57005) -sz ([double]49374) -iterations 1000
+    $x=[double]$s[0];$y=[double]$s[1];$z=[double]$s[2]
     $key=[byte[]]::new(32)
     for($i=0;$i -lt 32;$i++){
-        $key[$i]=[byte]([math]::Abs(($x*($i+1)*[math]::Sin($y*$i)))%256)
-        $x=[math]::Tan($x*.001)*$y
-        $y=[math]::Sqrt([math]::Abs($z*$x))
-        $z=($x*$y)%1337.0
+        $key[$i]=[byte]([int][math]::Abs(($x*([double]($i+1))*[math]::Sin($y*[double]$i))) % 256)
+        $x=[double]([math]::Tan($x*.001)*$y)
+        $y=[double][math]::Sqrt([math]::Abs($z*$x))
+        $z=[double](($x*$y) - ([math]::Floor(($x*$y)/1337.0)*1337.0))
     }
     return $key
 }
@@ -394,10 +394,10 @@ ${twoStage?`function Get-TwoStageKey {
     $x=$s2[0];$y=$s2[1];$z=$s2[2]
     $stage2=[byte[]]::new(32)
     for($i=0;$i -lt 32;$i++){
-        $stage2[$i]=[byte]([math]::Abs(($x*[math]::Cos($i)*$y*[math]::Sin($z*$i)))%256)
-        $x=[math]::Pow([math]::Abs($x),0.7)*[math]::Sign($y)
-        $y=($y*$z)%999.9
-        $z=[math]::Sqrt([math]::Abs($x*$y))+0.001
+        $stage2[$i]=[byte]([int][math]::Abs(($x*[math]::Cos([double]$i)*$y*[math]::Sin($z*[double]$i))) % 256)
+        $x=[double]([math]::Pow([math]::Abs($x),0.7)*[math]::Sign($y))
+        $y=[double](($y*$z) - ([math]::Floor(($y*$z)/999.9)*999.9))
+        $z=[double]([math]::Sqrt([math]::Abs($x*$y))+0.001)
     }
     $realKey=[byte[]]::new(32)
     for($i=0;$i -lt 32;$i++){
